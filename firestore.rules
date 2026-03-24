@@ -1,0 +1,151 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: /users/{userId}/folders/{folderId}
+    // Fields:
+    //   - name: string (required, 1-100 chars)
+    //   - parentId: string (optional, nullable)
+    //   - userId: string (required, must match path)
+    //   - createdAt: timestamp (required)
+    //
+    // Collection: /users/{userId}/quizzes/{quizId}
+    // Fields:
+    //   - title: string (required, 1-200 chars)
+    //   - content: string (optional)
+    //   - questions: list (required, max 100 items)
+    //   - score: number (optional, 0-100)
+    //   - difficulty: string (optional, enum: easy, medium, hard)
+    //   - folderId: string (optional)
+    //   - userId: string (required, must match path)
+    //   - createdAt: timestamp (required)
+    //
+    // Collection: /users/{userId}/lessons/{lessonId}
+    // Fields:
+    //   - title: string (required, 1-200 chars)
+    //   - content: string (required, markdown)
+    //   - folderId: string (optional)
+    //   - userId: string (required, must match path)
+    //   - createdAt: timestamp (required)
+    //
+    // Collection: /users/{userId}/progress/{progressId}
+    // Fields:
+    //   - subject: string (required)
+    //   - masteryLevel: number (required, 0-100)
+    //   - lastScore: number (optional)
+    //   - attempts: number (optional)
+    //   - needsReview: bool (optional)
+    //   - userId: string (required, must match path)
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() &&
+        (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin' ||
+          (request.auth.token.email == "felix.brayhon@gmail.com" && request.auth.token.email_verified == true));
+    }
+
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    function isValidString(field, min, max) {
+      return request.resource.data[field] is string &&
+             request.resource.data[field].size() >= min &&
+             request.resource.data[field].size() <= max;
+    }
+
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+
+    function isValidFolder(data) {
+      return hasRequiredFields(['name', 'userId', 'createdAt']) &&
+             isValidString('name', 1, 100) &&
+             data.userId is string &&
+             data.createdAt is timestamp;
+    }
+
+    function isValidQuiz(data) {
+      return hasRequiredFields(['title', 'questions', 'userId', 'createdAt']) &&
+             isValidString('title', 1, 200) &&
+             data.questions is list &&
+             data.questions.size() <= 100 &&
+             data.userId is string &&
+             data.createdAt is timestamp;
+    }
+
+    function isValidLesson(data) {
+      return hasRequiredFields(['title', 'content', 'userId', 'createdAt']) &&
+             isValidString('title', 1, 200) &&
+             isValidString('content', 1, 50000) &&
+             data.userId is string &&
+             data.createdAt is timestamp;
+    }
+
+    function isValidProgress(data) {
+      return hasRequiredFields(['subject', 'masteryLevel', 'userId']) &&
+             isValidString('subject', 1, 100) &&
+             data.masteryLevel is number &&
+             data.masteryLevel >= 0 &&
+             data.masteryLevel <= 100 &&
+             data.userId is string;
+    }
+
+    // ===============================================================
+    // Rules
+    // ===============================================================
+
+    match /users/{userId} {
+      allow read, write: if isOwner(userId) || isAdmin();
+
+      match /folders/{folderId} {
+        allow read: if isOwner(userId) || isAdmin();
+        allow create: if isOwner(userId) && isValidFolder(request.resource.data);
+        allow update: if isOwner(userId) && isValidFolder(request.resource.data);
+        allow delete: if isOwner(userId);
+      }
+
+      match /quizzes/{quizId} {
+        allow read: if isOwner(userId) || isAdmin();
+        allow create: if isOwner(userId) && isValidQuiz(request.resource.data);
+        allow update: if isOwner(userId) && isValidQuiz(request.resource.data);
+        allow delete: if isOwner(userId);
+      }
+
+      match /lessons/{lessonId} {
+        allow read: if isOwner(userId) || isAdmin();
+        allow create: if isOwner(userId) && isValidLesson(request.resource.data);
+        allow update: if isOwner(userId) && isValidLesson(request.resource.data);
+        allow delete: if isOwner(userId);
+      }
+
+      match /progress/{progressId} {
+        allow read: if isOwner(userId) || isAdmin();
+        allow create: if isOwner(userId) && isValidProgress(request.resource.data);
+        allow update: if isOwner(userId) && isValidProgress(request.resource.data);
+        allow delete: if isOwner(userId);
+      }
+    }
+  }
+}

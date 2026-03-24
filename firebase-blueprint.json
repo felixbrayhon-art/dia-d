@@ -1,0 +1,89 @@
+{
+  "entities": {
+    "Folder": {
+      "title": "Folder",
+      "description": "A folder for organizing study materials.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "description": "The name of the folder." },
+        "parentId": { "type": "string", "description": "The ID of the parent folder, or null if root." },
+        "userId": { "type": "string", "description": "The ID of the user who owns the folder." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "When the folder was created." }
+      },
+      "required": ["name", "userId", "createdAt"]
+    },
+    "Quiz": {
+      "title": "Quiz",
+      "description": "A generated quiz based on study content.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "description": "The title of the quiz." },
+        "content": { "type": "string", "description": "The original content studied." },
+        "questions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "question": { "type": "string" },
+              "options": { "type": "array", "items": { "type": "string" } },
+              "correctAnswer": { "type": "string" },
+              "explanation": { "type": "string" },
+              "type": { "type": "string", "enum": ["multiple-choice", "true-false", "essay"] }
+            }
+          }
+        },
+        "score": { "type": "number", "description": "The user's score on the quiz." },
+        "difficulty": { "type": "string", "enum": ["easy", "medium", "hard"], "description": "Calculated difficulty based on performance." },
+        "folderId": { "type": "string", "description": "The ID of the folder this quiz belongs to." },
+        "userId": { "type": "string", "description": "The ID of the user who owns the quiz." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "When the quiz was created." }
+      },
+      "required": ["title", "questions", "userId", "createdAt"]
+    },
+    "Lesson": {
+      "title": "Lesson",
+      "description": "A generated lesson or summary for content the user found difficult.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "description": "The title of the lesson." },
+        "content": { "type": "string", "description": "The generated lesson content (markdown)." },
+        "folderId": { "type": "string", "description": "The ID of the folder this lesson belongs to." },
+        "userId": { "type": "string", "description": "The ID of the user who owns the lesson." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "When the lesson was created." }
+      },
+      "required": ["title", "content", "userId", "createdAt"]
+    },
+    "Progress": {
+      "title": "Progress",
+      "description": "User's progress tracking for specific subjects.",
+      "type": "object",
+      "properties": {
+        "subject": { "type": "string", "description": "The subject name." },
+        "masteryLevel": { "type": "number", "description": "Mastery level from 0 to 100." },
+        "lastScore": { "type": "number", "description": "The score of the last quiz." },
+        "attempts": { "type": "number", "description": "Number of quizzes taken for this subject." },
+        "needsReview": { "type": "boolean", "description": "Whether the user needs to study this more." },
+        "userId": { "type": "string", "description": "The ID of the user." }
+      },
+      "required": ["subject", "masteryLevel", "userId"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/folders/{folderId}": {
+      "schema": "Folder",
+      "description": "User's folders."
+    },
+    "/users/{userId}/quizzes/{quizId}": {
+      "schema": "Quiz",
+      "description": "User's quizzes."
+    },
+    "/users/{userId}/lessons/{lessonId}": {
+      "schema": "Lesson",
+      "description": "User's lessons."
+    },
+    "/users/{userId}/progress/{progressId}": {
+      "schema": "Progress",
+      "description": "User's progress tracking."
+    }
+  }
+}
